@@ -377,6 +377,24 @@ class TestComputeAgentVersionHash:
         rc2 = {"temperature": 0, "top_p": 1, "max_tokens": 100}
         assert self._hash(runtime=rc1) == self._hash(runtime=rc2)
 
+    @pytest.mark.parametrize(
+        ("value", "js_rounded"),
+        [(0.0625, 0.063), (0.0125, 0.013), (0.0045, 0.005), (-0.0625, -0.062)],
+    )
+    def test_halfway_values_round_like_javascript(self, value, js_rounded):
+        # The TS SDK and the server round with JS ``Math.round``, which sends
+        # halves up (62.5 -> 63). Python's ``round`` sends them to the even
+        # neighbour (62.5 -> 62), which would give a different digest.
+        rc1 = {"temperature": value, "top_p": value, "max_tokens": 100}
+        rc2 = {"temperature": js_rounded, "top_p": js_rounded, "max_tokens": 100}
+        assert self._hash(runtime=rc1) == self._hash(runtime=rc2)
+
+    def test_non_finite_runtime_values_hash_as_missing(self):
+        # The TS SDK maps non-finite numbers to null instead of failing.
+        rc1 = {"temperature": float("inf"), "top_p": float("-inf"), "max_tokens": 1}
+        rc2 = {"temperature": None, "top_p": None, "max_tokens": 1}
+        assert self._hash(runtime=rc1) == self._hash(runtime=rc2)
+
     def test_cross_language_consistency_with_typescript_sdk(self):
         """Pin the digest produced by a representative agent definition.
 

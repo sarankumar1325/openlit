@@ -1665,9 +1665,16 @@ def _round_to_3(value: Any) -> Union[int, float, None]:
         fv = float(value)
     except (TypeError, ValueError):
         return None
-    if math.isnan(fv):
+    if not math.isfinite(fv):
         return None
-    rounded = round(fv * 1000) / 1000
+    # JS ``Math.round`` sends halves up (62.5 -> 63, -62.5 -> -62), while
+    # Python's ``round`` sends them to the even neighbour (62.5 -> 62). Round
+    # the JS way so the hash matches the TS SDK and the server.
+    scaled = fv * 1000
+    whole = math.floor(scaled)
+    if scaled - whole >= 0.5:
+        whole += 1
+    rounded = whole / 1000
     return int(rounded) if rounded == int(rounded) else rounded
 
 
